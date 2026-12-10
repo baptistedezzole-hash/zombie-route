@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f17">
+<title>Zombie route</title>
+<style>
+  html, body { margin: 0; height: 100%; background: radial-gradient(ellipse at 50% 115%, #3a1d12 0%, #0b0f17 62%); color: #ece6da; font-family: system-ui, -apple-system, sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; box-sizing: border-box;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  img { width: 76px; height: 76px; border-radius: 18px; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+  h1 { margin: 0; font-size: 24px; text-transform: uppercase; letter-spacing: .05em; }
+  p { margin: 0; font-size: 15px; opacity: .8; padding: 0 20px; }
+  button { font: inherit; font-weight: 900; border: 0; border-radius: 12px; padding: 12px 28px; background: linear-gradient(#ffa75c, #f4771f); color: #1a0e04; box-shadow: 0 4px 0 #8c3f0c; }
+</style>
+</head>
+<body>
+  <img src="appli/icone-192.png" alt="">
+  <h1>Pas de réseau</h1>
+  <p>Retrouve le wifi ou la 4G, puis réessaie.</p>
+  <button onclick="location.replace(new URL('index.html', location.href).href)">Réessayer</button>
+</body>
+</html>

@@ -1,0 +1,52 @@
+/* route — barre du trajet, rôle, vote, combo, voiles (nitro, spores, panne de lumière). */
+#rtTrajet { position: fixed; left: 50%; bottom: calc(10px + var(--sb)); transform: translateX(-50%); width: min(26vw, 240px); pointer-events: none; text-align: center; z-index: 1; }
+#rtTrajet .bar { position: relative; height: 7px; border-radius: 4px; background: rgba(6,8,12,.72); box-shadow: 0 0 0 1px var(--lisere); margin: 0 8px 3px; }
+#rtTrajet .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: linear-gradient(90deg, #e8691c, #ffbe6a); }
+#rtTrajet .bar b { position: absolute; top: 50%; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%; background: #fff3e0; box-shadow: 0 0 0 2px #e8691c, 0 0 8px #ff9a40; }
+#rtTrajet .bar s { position: absolute; right: -10px; top: 50%; width: 11px; height: 11px; margin-top: -6px; transform: rotate(45deg); background: #7dff6a; box-shadow: 0 0 8px rgba(125,255,106,.8); border-radius: 2px; }
+#rtTrajet span { font-size: 11.5px; font-weight: 800; text-shadow: 0 1px 2px #000, 0 0 5px #000; font-variant-numeric: tabular-nums; }
+body.sc-route #progres { bottom: calc(40px + var(--sb)); }
+
+#rtRole { position: fixed; left: 0; right: 0; top: 34%; text-align: center; pointer-events: none; opacity: 0; z-index: 2; }
+#rtRole b { display: inline-block; padding: 6px 18px; border-radius: 22px; background: rgba(9,12,18,.86); box-shadow: 0 0 0 2px var(--braise); font-size: 19px; letter-spacing: .06em; }
+#rtRole span { display: block; margin-top: 7px; font-size: 13px; font-weight: 800; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+#rtRole.voir { animation: rtRole 2.6s ease-out forwards; }
+@keyframes rtRole { 0% { opacity: 0; transform: translateY(20px) scale(.8); } 12% { opacity: 1; transform: translateY(0) scale(1.08); } 20% { transform: none; } 78% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
+
+#rtCombo { position: fixed; left: calc(18px + var(--sg)); top: 31%; pointer-events: none; opacity: 0; transform: rotate(-7deg); text-shadow: 0 3px 0 #000, 0 0 12px rgba(0,0,0,.8); z-index: 2; transition: opacity .2s; }
+#rtCombo.voir { opacity: 1; }
+#rtCombo b { display: block; font-size: 38px; font-weight: 900; color: #ffb43c; line-height: 1; }
+#rtCombo span { font-size: 12px; font-weight: 900; text-transform: uppercase; letter-spacing: .08em; }
+#rtCombo.pop b { animation: rtPop .35s ease-out; }
+@keyframes rtPop { 0% { transform: scale(1.7); color: #fff; } 100% { transform: none; } }
+
+#rtVote { position: fixed; left: 50%; top: 44%; transform: translateX(-50%) scale(.85); display: flex; gap: 14px; opacity: 0; pointer-events: none; z-index: 7; transition: opacity .15s, transform .2s cubic-bezier(.2,1.6,.4,1); }
+#rtVote.voir { opacity: 1; transform: translateX(-50%); }
+#rtVote.voir button { pointer-events: auto; }
+#rtVote button { position: relative; overflow: hidden; width: 158px; min-height: 74px; border: 0; border-radius: 14px; padding: 9px 8px 15px; color: var(--encre); font-family: var(--police); background: rgba(10,14,21,.9); box-shadow: 0 0 0 2px rgba(236,230,218,.28), 0 8px 20px rgba(0,0,0,.45); touch-action: manipulation; }
+#rtVote button[data-c='1'] b { color: #ff9a5c; }
+#rtVote button[data-c='2'] b { color: #9fdc6a; }
+#rtVote b { display: block; font-size: 16px; font-weight: 900; }
+#rtVote span { display: block; font-size: 11.5px; font-weight: 700; color: #c9c4ba; margin-top: 3px; }
+#rtVote em { display: block; font-style: normal; font-size: 11px; font-weight: 900; color: #ffbe6a; min-height: 13px; margin-top: 2px; }
+#rtVote button.moi { box-shadow: 0 0 0 3px var(--braise), 0 0 22px rgba(255,140,50,.55); background: rgba(46,28,14,.94); }
+#rtVote button::after { content: ""; position: absolute; left: 0; bottom: 0; height: 5px; width: calc(var(--reste, 1) * 100%); background: rgba(255,180,100,.75); }
+
+/* nitro : filets de vitesse sur les bords */
+#rtVitesse { position: fixed; inset: -20%; pointer-events: none; opacity: 0; transition: opacity .15s;
+  background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(220,240,255,0) 0deg 5.2deg, rgba(220,240,255,.34) 5.6deg, rgba(220,240,255,0) 6.1deg 11.3deg);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 50%, transparent 30%, #000 62%); mask-image: radial-gradient(ellipse at 50% 50%, transparent 30%, #000 62%);
+  animation: rtVitesse .22s steps(3) infinite; }
+@keyframes rtVitesse { to { transform: rotate(11.3deg); } }
+
+#rtVoile { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .5s; }
+#rtVoile.spores { opacity: 1; background: radial-gradient(ellipse at 50% 55%, rgba(150,190,40,.10) 20%, rgba(110,140,20,.55) 100%); animation: rtSouffle 2s ease-in-out infinite; }
+#rtVoile.noir { opacity: 1; background: radial-gradient(ellipse 34% 48% at 50% 66%, rgba(0,0,0,0) 20%, rgba(0,0,0,.9) 100%); }
+#rtVoile.cache { opacity: 1; background: radial-gradient(ellipse at 50% 60%, rgba(0,0,0,0) 25%, rgba(2,10,6,.82) 90%); }
+@keyframes rtSouffle { 50% { filter: brightness(1.35); } }
+
+@media (max-width: 700px) {
+  #rtTrajet { width: 150px; }
+  #rtVote button { width: 140px; }
+  #rtRole b { font-size: 16px; }
+}

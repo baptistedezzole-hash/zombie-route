@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f17">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Zombie route">
+<meta name="application-name" content="Zombie route">
+<meta name="format-detection" content="telephone=no">
+<meta name="color-scheme" content="dark">
+<title>Zombie route</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="appli/icone-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="appli/icone-180.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="css/salon.css">
+<link rel="stylesheet" href="css/partie.css">
+<link rel="stylesheet" href="css/route.css">
+<link rel="stylesheet" href="css/etape.css">
+</head>
+<body>
+<canvas id="jeu3d"></canvas>
+<div id="vignette"></div>
+<div id="flottants"></div>
+
+<div id="hud" class="cache">
+  <div id="zoneJoy"></div>
+  <div id="joy"><div id="joyBouton"></div></div>
+  <div id="objectif" class="cache"></div>
+  <div id="haut"><div id="chrono" class="cache"></div><div id="jauges"></div></div>
+  <div id="droite"><div id="ressources"></div><div id="vies"></div></div>
+  <div id="progres" class="cache"><i></i><span></span></div>
+  <button id="bt_c" class="bt cache"></button>
+  <button id="bt_b" class="bt cache"></button>
+  <button id="bt_a" class="bt cache"></button>
+</div>
+
+<div id="annonce"></div>
+<div id="ecrans"></div>
+<div id="attente" class="cache">En attente de ton partenaire…</div>
+<div id="chargement"><b>Zombie route</b><u><i></i></u></div>
+<div id="tourne"><div class="tel"></div><p>Tourne ton téléphone</p><div class="decor"></div><img class="qui g" src="img/d_cyc_sf4_0.webp" alt=""><img class="qui d" src="img/d_cyc_sf4_2.webp" alt=""></div>
+
+<script src="vendor/three.global.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/noyau.js"></script>
+<script src="js/moteur.js"></script>
+<script src="js/blocs.js"></script>
+<script src="js/sons.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/entrees.js"></script>
+<script src="js/relais.js"></script>
+<script src="js/reseau.js"></script>
+<script src="js/reseau-local.js"></script>
+<script src="js/partie-donnees.js"></script>
+<script src="js/partie.js"></script>
+<script src="js/partie-ecrans.js"></script>
+<script src="js/vehicules.js"></script>
+<script src="js/route.js"></script>
+<script src="js/zombies.js"></script>
+<script src="js/niveaux.js"></script>
+<script src="js/pied.js"></script>
+<script src="js/etape.js"></script>
+<script src="js/planque.js"></script>
+<script src="js/salon.js"></script>
+<script src="js/appli.js"></script>
+<script src="js/demarrage.js"></script>
+</body>
+</html>

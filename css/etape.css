@@ -1,0 +1,6 @@
+/* À pied (étape et planque) */
+.flot.combo { color: #ffe04a; font-size: 25px; letter-spacing: .04em; text-shadow: 0 3px 0 #7a2a00, 0 0 12px #ff6a00, 0 0 3px #000; }
+/* à pied, les jauges (bruit, bac, aube) montent depuis zéro : pas d'alerte clignotante quand elles sont basses */
+body.apied #jauges .bas u { animation: none; }
+body.apied #jauges u { height: 9px; }
+body.apied #objectif { max-width: min(33vw, 290px); }

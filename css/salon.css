@@ -1,0 +1,71 @@
+/* Zombie route — écran titre, salon à deux, partenaire absent */
+.panneau.zr-salon { align-items: flex-start; justify-content: center; padding-left: calc(34px + var(--sg));
+  background: linear-gradient(90deg, rgba(5,7,12,.93) 0%, rgba(5,7,12,.78) 30%, rgba(5,7,12,.28) 50%, rgba(5,7,12,0) 64%); }
+.zr-col { display: flex; flex-direction: column; align-items: flex-start; gap: 11px; max-width: min(430px, 62vw); animation: zrEntree .6s ease-out; }
+@keyframes zrEntree { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+
+.zr-salon h1.zr-titre { margin: 0 0 2px; font-size: clamp(40px, 15.5vh, 66px); line-height: .88; font-weight: 900; text-transform: uppercase; letter-spacing: .005em;
+  font-family: "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif; font-stretch: condensed; }
+.zr-titre span { display: block; color: #ece6da; text-shadow: 0 4px 0 #000, 0 0 26px rgba(0,0,0,.8); }
+.zr-titre em { display: block; font-style: normal; color: #ff8a3c; text-shadow: 0 4px 0 #3a1503, 0 0 28px rgba(255,120,40,.35); }
+.zr-titre em::after { content: ""; display: block; height: 4px; margin-top: 8px; width: 100%;
+  background: repeating-linear-gradient(90deg, #d8b84a 0 26px, transparent 26px 40px); opacity: .75; animation: zrLigne 1.4s linear infinite; }
+@keyframes zrLigne { to { background-position: -40px 0; } }
+.zr-accroche { margin: 0 0 4px; font-size: 14.5px; line-height: 1.4; color: #c4c9d6; text-shadow: 0 1px 3px #000; }
+
+.zr-rang { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.zr-bt { font-family: inherit; font-size: 15.5px; font-weight: 800; color: #ece6da; min-height: 46px; padding: 10px 18px; border: 0; border-radius: 12px; cursor: pointer;
+  background: rgba(40,48,64,.9); box-shadow: 0 0 0 1.5px rgba(220,230,240,.22) inset, 0 3px 0 rgba(0,0,0,.45); touch-action: manipulation; white-space: nowrap; }
+.zr-bt.zr-fort { color: #1d0f03; background: linear-gradient(#ffa45a, #f87a28); box-shadow: 0 3px 0 #8c3d08, 0 6px 22px rgba(255,125,40,.28); }
+.zr-bt:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.45); }
+.zr-lien { font-family: inherit; font-size: 13.5px; font-weight: 700; color: #aab2c4; background: none; border: 0; padding: 8px 10px; margin-left: -10px; min-height: 36px;
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer; touch-action: manipulation; }
+
+.zr-saisie { display: flex; align-items: center; margin: 0; border-radius: 12px; background: rgba(8,11,18,.85); box-shadow: 0 0 0 1.5px rgba(220,230,240,.3) inset; padding: 0; }
+.zr-saisie input { width: 98px; height: 46px; border: 0; background: transparent; color: #fff; font-family: inherit; font-size: 20px; font-weight: 900; letter-spacing: .16em; text-align: center;
+  text-transform: uppercase; user-select: text; -webkit-user-select: text; touch-action: manipulation; outline: none; padding: 0 4px 0 8px; border-radius: 12px; }
+.zr-saisie input::placeholder { color: #6d768a; letter-spacing: .12em; font-size: 15px; }
+.zr-saisie .zr-bt { border-radius: 0 12px 12px 0; box-shadow: none; padding-left: 14px; padding-right: 14px; background: rgba(60,70,92,.95); }
+.zr-saisie:focus-within { box-shadow: 0 0 0 2px #ff9a4c inset; }
+
+/* clavier ouvert : seule la saisie reste, collée en haut (le clavier prend le bas de l'écran) */
+.panneau.zr-salon.zr-clavier { background: rgba(5,7,12,.9); justify-content: flex-start; align-items: center; padding: 0; }
+.zr-clavier .zr-col { max-width: none; align-items: center; animation: none; }
+.zr-clavier .zr-col > *:not(.zr-rang), .zr-clavier #zrCreer { display: none; }
+.zr-clavier .zr-saisie { position: fixed; left: 50%; top: calc(var(--zr-vv, 0px) + 10px + var(--sh)); transform: translateX(-50%); }
+.zr-clavier .zr-saisie input { width: 150px; font-size: 24px; }
+
+.zr-erreur { margin: 0; padding: 7px 12px; border-radius: 10px; background: rgba(160,36,26,.88); font-size: 13.5px; font-weight: 700; line-height: 1.35; max-width: 330px; }
+.zr-statut { margin: 4px 0 0; font-size: 15px; font-weight: 700; color: #cfd5e2; text-shadow: 0 1px 3px #000; }
+.zr-statut.zr-la { color: #9fdc6a; font-size: 19px; }
+.zr-points { display: inline-flex; gap: 3px; margin-left: 5px; }
+.zr-points b { width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: zrPoint 1.2s infinite; }
+.zr-points b:nth-child(2) { animation-delay: .2s; } .zr-points b:nth-child(3) { animation-delay: .4s; }
+@keyframes zrPoint { 0%, 70%, 100% { opacity: .2; } 30% { opacity: 1; } }
+
+.zr-surtitre { margin: 0; font-size: 13px; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; color: #ffb27a; text-shadow: 0 1px 3px #000; }
+.zr-code { display: flex; gap: 9px; margin-bottom: 4px; }
+.zr-code b { width: 66px; height: 82px; display: flex; align-items: center; justify-content: center; font-size: 52px; font-weight: 900; border-radius: 12px; color: #fff;
+  background: linear-gradient(rgba(34,42,58,.96), rgba(14,18,28,.96)); box-shadow: 0 0 0 1.5px rgba(255,180,110,.4) inset, 0 5px 0 rgba(0,0,0,.55); user-select: text; -webkit-user-select: text; }
+.zr-url { width: 320px; padding: 8px; border-radius: 8px; border: 0; font-size: 12px; user-select: text; -webkit-user-select: text; }
+
+/* en partie : petit bouton menu, sous l'objectif */
+#zrMenuBt { position: fixed; z-index: 6; left: calc(12px + var(--sg)); top: calc(64px + var(--sh)); width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; gap: 4px; background: rgba(8,11,17,.55); box-shadow: 0 0 0 1.5px rgba(220,230,240,.2) inset; touch-action: manipulation; opacity: .75; }
+#zrMenuBt::before { content: ""; position: absolute; inset: -7px; }
+#zrMenuBt i { width: 3.5px; height: 12px; border-radius: 2px; background: #dfe4ee; }
+
+.zr-voile { position: fixed; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center; background: rgba(4,6,10,.68); touch-action: manipulation; }
+.zr-carte { display: flex; flex-direction: column; align-items: stretch; gap: 10px; text-align: center; padding: 18px 24px 12px; border-radius: 18px; min-width: 270px; max-width: 88vw; max-height: 94vh;
+  background: rgba(16,21,32,.97); box-shadow: 0 0 0 1.5px rgba(220,230,240,.14) inset, 0 14px 40px rgba(0,0,0,.6); }
+.zr-carte h3 { margin: 0; font-size: 19px; }
+.zr-carte p { margin: 0 0 2px; font-size: 13.5px; color: #aab2c4; }
+.zr-carte p strong { color: #fff; letter-spacing: .16em; font-size: 17px; margin-left: 4px; }
+.zr-carte .zr-lien { margin-left: 0; align-self: center; }
+/* le message d'attente du socle est remplacé par la carte ci-dessus */
+#attente { display: none !important; }
+
+@media (max-height: 380px) {
+  .zr-col { gap: 8px; }
+  .zr-code b { width: 58px; height: 70px; font-size: 44px; }
+}
