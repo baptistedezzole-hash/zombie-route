@@ -2,7 +2,7 @@
   "id": "./index.html",
   "name": "Zombie route",
   "short_name": "Zombie route",
-  "description": "Rejoignez Les Salines à deux, avant la nuit.",
+  "description": "Rejoignez les Salines.",
   "lang": "fr",
   "start_url": "./index.html?appli=1",
   "scope": "./",
@@ -13,8 +13,8 @@
   "theme_color": "#0b0f17",
   "categories": ["games"],
   "icons": [
-    { "src": "appli/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "appli/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "appli/icone-masque-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icones/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icones/icone-masque-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

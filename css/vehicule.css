@@ -1,0 +1,15 @@
+/* vehicule et route */
+
+/* au volant : les boutons du marcheur ne servent plus */
+body.au-volant #btnCrouch, body.au-volant #btnArme { visibility: hidden; }
+
+/* "Vous marchez..." */
+#veh-voile {
+  position: fixed; inset: 0; z-index: 60; background: #05070b; color: #d8d2c4;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  font-family: Georgia, "Times New Roman", serif; text-align: center; padding: 0 24px;
+  opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .6s, visibility 0s .6s;
+}
+#veh-voile.on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .6s; }
+#veh-voile span { font-size: 28px; letter-spacing: .04em; font-style: italic; }
+#veh-voile small { font-size: 14px; opacity: .55; letter-spacing: .06em; }
