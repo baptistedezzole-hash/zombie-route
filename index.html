@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Zombie route">
 <meta name="format-detection" content="telephone=no">
 <title>Zombie route</title>
-<script>if (location.protocol !== 'file:') document.write('<link rel="manifest" href="manifest.json">');</script>
+<link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icones/icone-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icones/apple-touch-icon.png">
 <meta name="claude:search" content="Petit jeu de survie zombie en 3D a la troisieme personne, personnages dessines a la main en panneaux face camera et decors (pompes, voitures, caisses, barils, etageres) en blocs 3D fixes habilles des dessins, a jouer au doigt sur telephone en paysage. Joystick tactile a gauche, glisser a droite pour tourner la camera, bouton pour se baisser, eliminer les zombies au couteau et fouiller le long d'une route de nuit.">
@@ -84,6 +84,10 @@
   var web = /^https?:$/.test(location.protocol) && !!window.fetch && !!window.ReadableStream;
   /* l'offre d'installation peut arriver avant la fin du chargement : on la garde pour js/appli.js */
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__zrInstall = e; });
+  /* service worker TOUT DE SUITE, avant les ~18 Mo (comme Jardin) : sans lui, Chrome ne propose qu'un raccourci, pas la vraie appli */
+  if (/^https?:$/.test(location.protocol) && 'serviceWorker' in navigator && !/[?&]fidele\b/.test(location.search)) {
+    try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) { }
+  }
   var chargeeTot = false;
   var total = 0, recu = {}, faits = 0;
   Object.keys(POIDS).forEach(function (k) { total += POIDS[k]; });

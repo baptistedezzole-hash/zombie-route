@@ -35,7 +35,7 @@ function pleinEcran() {
   } catch (e) { echec(); }
   if (ANDROID) setTimeout(() => { if (!enPlein()) echec(); }, 1200);
 }
-function echec() { if (!ANDROID || refuse || enPlein()) return; refuse = true; majTitre(); }
+function echec() { if (!ANDROID || refuse || enPlein()) return; refuse = true; if (window.__zrInstaller) window.__zrInstaller.ongletAppli = true; majTitre(); } // refuse = onglet ouvert par une appli (Nova tel)
 function toucher(e) {
   allumer();
   if (e.pointerType === 'mouse') return;
@@ -66,10 +66,12 @@ let invite = null;
 window.__zrInstall && (invite = window.__zrInstall);
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); invite = e; majTitre(); });
 window.addEventListener('appinstalled', () => { invite = null; window.__zrInstall = null; majTitre(); });
+window.addEventListener('zr-installer', () => majTitre()); // invite arrivee / utilisee (js/installer.js)
+if (DEPUIS_APPLI && window.__zrInstaller) window.__zrInstaller.ongletAppli = true;
 
 if (web && 'serviceWorker' in navigator && !Q.has('fidele')) {
-  const poser = () => navigator.serviceWorker.register('sw.js').catch(e => console.warn('[appli]', e.message));
-  if (document.readyState === 'complete') poser(); else window.addEventListener('load', poser);
+  // tout de suite (comme Jardin) : Chrome ne propose la VRAIE appli (WebAPK) qu'une fois le service worker en place
+  navigator.serviceWorker.register('sw.js').catch(e => console.warn('[appli]', e.message));
 }
 
 // ---------------------------------------------------------------- ce que l'ecran titre affiche
@@ -88,9 +90,11 @@ function remplir(z, ICO) {
     const n = ajouter(`<div class="zr-invite">${icones.partage}<span>Ajoute à l’écran d’accueil<br>pour jouer en plein écran</span><button aria-label="Fermer">×</button></div>`);
     n.querySelector('button').addEventListener('click', () => { inviteIosOuverte = false; n.remove(); });
   }
-  if (invite && !INSTALLEE) {
-    const b = ajouter('<button class="zr-discret" id="zr-installer" data-sans-plein>Installer le jeu</button>');
-    b.addEventListener('click', () => { const i = invite; if (!i) return; invite = null; window.__zrInstall = null; i.prompt(); if (i.userChoice) i.userChoice.then(() => majTitre()); });
+  // TOUJOURS la tant que le jeu n'est pas installe : l'invite de Chrome si elle est la, sinon le guide (js/installer.js)
+  const Z = window.__zrInstaller;
+  if (!INSTALLEE && Z && Z.possible && !Z.faite) {
+    const b = ajouter('<button class="zr-installer" id="zr-installer" data-sans-plein><svg viewBox="0 0 24 24"><path d="M12 3v11m0 0-4.5-4.5M12 14l4.5-4.5M5 16v3h14v-3" class="o"/></svg>Installer l’appli</button>');
+    b.addEventListener('click', e => { e.stopPropagation(); Z.installer(); });
   }
   // le plein ecran a ete refuse dans cette fenetre (onglet ouvert par une autre appli) : on propose Chrome
   if (ANDROID && !INSTALLEE && refuse && web && !enPlein()) {
