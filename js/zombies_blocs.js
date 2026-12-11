@@ -25,10 +25,10 @@ const PIECES = {
   tibia: { f: 'tibia_f', s: 'tibia_p', H: R.tibia + 0.03, W: 0.155, D: 0.165 },
   pied: { f: 'pied_f', s: 'pied_p', H: 0.13, W: 0.13, D: 0.27, sq: 2.4 },
 };
-const GROUPES = { tete: ['tete'], haut: ['torse', 'bras', 'avb', 'main'], jambes: ['cuisse', 'tibia', 'pied'] };
+const GROUPES = { tete: ['tete'], torse: ['torse'], bras: ['bras', 'avb', 'main'], jambes: ['cuisse', 'tibia', 'pied'] }; // chaque groupe peut venir d'un kit different
 const aLeGroupe = (k, g) => GROUPES[g].every(p => { const P = PIECES[p]; return HAS(pz(k, P.f)) && HAS(pz(k, P.s)) && (!P.r || HAS(pz(k, P.r))); });
 const kitsPour = g => KITS.filter(k => aLeGroupe(k, g));
-const PRET = KITS.length && kitsPour('tete').length && kitsPour('haut').length && kitsPour('jambes').length;
+const PRET = KITS.length && kitsPour('tete').length && kitsPour('torse').length && kitsPour('bras').length && kitsPour('jambes').length;
 if (!PRET) return; // pas de pieces : les dessins plats restent
 
 const RIM = { value: 0.26 };
@@ -129,7 +129,7 @@ function batir(Z) {
   const type = CORPS[Z.type] ? Z.type : 'errant', C = CORPS[type];
   const rv = 0.92 + hsh(n, 7) * 0.2; // chacun sa carrure
   const cw = C.cw * (0.92 + hsh(n, 8) * 0.18), ch = C.ch * (0.95 + hsh(n, 9) * 0.08);
-  const kt = kitDe(Z, 'tete', hsh(n, 1)), kh = kitDe(Z, 'haut', hsh(n, 2)), kj = hsh(n, 3) < 0.6 && aLeGroupe(kh, 'jambes') ? kh : kitDe(Z, 'jambes', hsh(n, 4));
+  const kt = kitDe(Z, 'tete', hsh(n, 1)), kh = kitDe(Z, 'torse', hsh(n, 2)), kb = aLeGroupe(kh, 'bras') ? kh : kitDe(Z, 'bras', hsh(n, 15)), kj = hsh(n, 3) < 0.6 && aLeGroupe(kh, 'jambes') ? kh : kitDe(Z, 'jambes', hsh(n, 4));
   const peau = new T.Color().setRGB(...pick(PEAUX, hsh(n, 5)));
   if (TEINTE_TYPE[type]) peau.multiply(new T.Color().setRGB(...TEINTE_TYPE[type]));
   const D = { Z, type, C, cw, ch, mats: [], meshes: [], ph: hsh(n, 6) * TAU, spd: 0, ch_: 0, lx: null, lz: null, mortT: -1,
@@ -171,11 +171,11 @@ function batir(Z) {
   });
   D.arms = [1, -1].map(sd => {
     const sh = J(spine, R.epauleX * sd * (0.9 + cw * 0.1), R.epaule - R.hanche - 0.02, -0.01);
-    add(sh, kh, 'bras', { y: -R.bras - 0.015, sd, sw: lw, sz: lw });
+    add(sh, kb, 'bras', { y: -R.bras - 0.015, sd, sw: lw, sz: lw });
     const el = J(sh, 0, -R.bras, 0);
-    add(el, kh, 'avb', { y: -R.avb - 0.01, sd, sw: lw, sz: lw });
+    add(el, kb, 'avb', { y: -R.avb - 0.01, sd, sw: lw, sz: lw });
     const wr = J(el, 0, -R.avb, 0);
-    add(wr, kh, 'main', { y: -0.13, sd });
+    add(wr, kb, 'main', { y: -0.13, sd });
     return { sh, el, wr, sd };
   });
   // yeux : deux braises (seulement quand il cherche ou chasse)
@@ -320,7 +320,7 @@ function poser(D, dt, time) {
       // le bras part loin devant (en l'air), se plante, puis tire le corps (coude qui plie)
       Ar.sh.rotation.set(-2.3 - r * 0.35 * pull, 0, Ar.sd * (0.42 + Math.max(0, s) * 0.12)); Ar.el.rotation.set(-0.25 - Math.max(0, -r) * 0.85 * pull, 0, 0); Ar.wr.rotation.set(0.5, 0, 0);
     });
-    legs.forEach((Lg, i) => { const c = Math.sin(ph * 2 + i * 2); Lg.hip.rotation.set(0.12 + c * 0.08 * pull, 0, Lg.sd * 0.12); Lg.knee.rotation.set(0.15 + Math.max(0, c) * 0.25, 0, 0); Lg.ank.rotation.set(0.9, 0, 0); });
+    legs.forEach((Lg, i) => { const c = Math.sin(ph * 2 + i * 2); Lg.hip.rotation.set(0.12 + c * 0.08 * pull, 0, Lg.sd * 0.12); Lg.knee.rotation.set(0.04 + Math.max(0, c) * 0.14, 0, 0); Lg.ank.rotation.set(0.7, 0, 0); });
     hips.position.y = R.hanche;
   }
   // ---- mise a mort par derriere : sursaut, genoux, puis il tombe en avant (le dessin du cadavre prend le relais)
