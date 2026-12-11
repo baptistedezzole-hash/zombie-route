@@ -67,7 +67,7 @@ ZR.surEffet('zrGain', d => { if (d.j === ZR.moi) { ui.sacVoir(); son('butin'); }
 ZR.surEffet('zrNeuf', d => {
   for (const j of [0, 1]) { const s = K.joueurPar(j); if (s) { s.pvMax = d.pvMax; s.pv = d.pvMax; s.aTerre = false; s.action = null; s.crouch = false; } }
   ST.vitesseK = 1;
-  if (window.PERSO && PERSO.setWeapon) PERSO.setWeapon(d.batte ? 1 : 0);
+  if (window.PERSO && PERSO.setWeapon) PERSO.setWeapon(0); // on part au couteau : le reste se trouve (js/armes.js)
 });
 ZR.surEffet('zrDebut', () => { ui.fermer(); if (ZR.ui.fermer && ZR.ui.ecran === 'menu') ZR.ui.fermer(); });
 
@@ -76,7 +76,7 @@ const CLE = 'zr2_progres';
 const PALIERS = [
   { id: 'trousse', t: 'un bandage de plus au départ', si: p => p.fins >= 1, vers: () => 'termine une route' },
   { id: 'jerrican', t: 'un jerrican au départ (+6 L)', si: p => p.km >= 60, vers: p => 'encore ' + Math.ceil(60 - p.km) + ' km' },
-  { id: 'batte', t: 'la batte', si: p => p.km >= 150, vers: p => 'encore ' + Math.ceil(150 - p.km) + ' km' },
+  { id: 'batte', t: 'une batte cachée dès la station', si: p => p.km >= 150, vers: p => 'encore ' + Math.ceil(150 - p.km) + ' km' },
   { id: 'planches', t: 'quatre planches pour la première nuit', si: p => p.nuits >= 1, vers: () => 'survis à une nuit' },
   { id: 'balles', t: 'six balles de plus', si: p => p.km >= 320, vers: p => 'encore ' + Math.ceil(320 - p.km) + ' km' },
   { id: 'cuir', t: 'un blouson de cuir (tu encaisses mieux)', si: p => p.km >= 520, vers: p => 'encore ' + Math.ceil(520 - p.km) + ' km' },
@@ -143,7 +143,7 @@ function commencer() {
     veh: { type: 'break', etat: 100, ameliorations: [] },
     destination: null,
     stats: { tues: 0, fouilles: 0, nuits: 0, km: 0 },
-    armes: { batte: a('batte') }, secondSouffle: false,
+    armes: { batte: false, j: [{}, {}] }, secondSouffle: false,
   };
   if (a('trousse')) r.sac.bandages++;
   if (a('jerrican')) r.essence += 6;
@@ -493,7 +493,7 @@ ZR.on('maj', (dt, t) => {
   const r = ZR.run; if (!r) { repere.visible = chevron.visible = false; return; }
   majBut(dt, t);
   // la batte se merite
-  if (r.actif && r.armes && !r.armes.batte && window.PERSO && PERSO.S.w === 1 && !PERSO.S.sw) PERSO.setWeapon(2);
+  if (r.actif && ZR.armes && window.PERSO && PERSO.S.w && !PERSO.S.sw && !ZR.armes.possede(ZR.moi, PERSO.weapons[PERSO.S.w].n)) PERSO.setWeapon(0);
   if (!ZR.hote || !r.actif) return;
   if (finDans > 0) { finDans -= dt; if (finDans <= 0) { finDans = 0; if (K.joueurs().every(p => p.st.aTerre)) defaite('tombes'); } }
   const L = K.lieu;

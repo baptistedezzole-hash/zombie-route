@@ -394,6 +394,7 @@ function ia(Z, dt, t) {
     p.x += Z.kx * dt; p.z += Z.kz * dt; M.resolve(p, 0.3);
     const k = Math.exp(-dt * 9); Z.kx *= k; Z.kz *= k; if (hyp(Z.kx, Z.kz) < 0.05) Z.kx = Z.kz = 0;
   }
+  if (Z.state === 'agrippe') { M.animerZombie(Z, 0, dt, t); return; } // saisie : js/saisie.js le tient colle au joueur
   if (Z.state === 'part') { // l'aube : ils s'en vont
     M.animerZombie(Z, aller(Z, Z.but.x, Z.but.z, Z.vitPart || def.curieux, dt), dt, t);
     Z.partT = (Z.partT || 0) + dt;
@@ -433,6 +434,7 @@ function ia(Z, dt, t) {
           // un repit apres chaque morsure : a plusieurs ils ne vident pas la vie en une seconde, on a le temps de fuir
           if (d < def.portee + 0.3 && temps - (mordu[Z.proie] === undefined ? -9 : mordu[Z.proie]) > REPIT && vueLibre(p.x, p.z, proie.pos.x, proie.pos.z)) {
             mordu[Z.proie] = temps;
+            if (ZR.saisie && Z.type !== 'trainard' && ZR.saisie.tenter(Z, Z.proie)) return; // il l'attrape : lutte (js/saisie.js)
             M.blesser(Z.proie, def.degats, (proie.pos.x - p.x) / (d || 1), (proie.pos.z - p.z) / (d || 1));
             if (Z.type === 'trainard') ZR.effet('agrippe', { j: Z.proie });
             ZR.effet('zson', { n: 'degat' });
@@ -590,6 +592,7 @@ function frapper(d, j) {
 }
 function toucher(Z, A, dx, dz, j, arme) {
   if (Z.pv === undefined) appliquer(Z);
+  if (Z.state === 'agrippe' && ZR.saisie) ZR.saisie.liberer(Z, 'aide'); // le coequipier libere celui qui est tenu
   const lourd = Z.type === 'bloc';
   // un coup sur un Cendreux qui n'a rien vu venir fait double
   Z.pv -= A.degats * (Z.state === 'chasse' || Z.state === 'assaut' ? 1 : 2);

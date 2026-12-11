@@ -1543,6 +1543,8 @@ function updateCamera(dt, snap) {
   const A = ST.action;
   let cw = 0;
   if (A && A.type === 'tuer') cw = ease(clamp(A.t / 0.35, 0, 1)) * (1 - ease(clamp((A.t - 1.6) / 0.4, 0, 1)));
+  const Zl = A && A.type === 'lutte' ? ZOMBIES.find(z => z.id === A.zid) : null; // saisie : plan serre sur la lutte (js/saisie.js)
+  if (Zl) { cw = 0.8 * ease(clamp(A.t / 0.25, 0, 1)); CAM.lastZ = Zl; }
   CAM.cineK = lerp(CAM.cineK, cw, snap ? 1 : 1 - Math.exp(-dt * 6));
   if (A && A.type === 'tuer') CAM.lastZ = A.Z;
   if (CAM.cineK > 0.001 && CAM.lastZ) {
@@ -1950,14 +1952,15 @@ vec4 pj(sampler2D t, vec4 b, float u, float y) { return texture2D(t, vec2(b.x + 
     if (sd < 0) { up.scale.x = fo.scale.x = hand.scale.x = -1; }
     return { sh: shJ, el, wr, grip, sd };
   });
-  // armes : axe = prolongement de l'avant-bras (y- de la main), tranchant / crosse vers z- de la main
+  // armes tenues dans le poing : couteau et batte en travers de la paume (perpendiculaires a l'avant-bras, vers z+ du poignet :
+  // lame / batte vers le haut quand l'avant-bras est leve devant) ; pistolet : canon dans l'axe de l'avant-bras, crosse sous le poing
   const WDEF = [
-    { n: 'couteau', H: 0.34, gp: 0.3, z: 0 },
-    { n: 'batte', H: 0.82, gp: 0.13, z: 0 },
-    { n: 'pistolet', H: 0.24, gp: 0.22, z: 0.05 },
+    { n: 'couteau', H: 0.34, gp: 0.3, z: 0, rx: Math.PI / 2 },
+    { n: 'batte', H: 0.82, gp: 0.2, z: 0, rx: Math.PI / 2 },
+    { n: 'pistolet', H: 0.24, gp: 0.22, z: 0.05, rx: Math.PI },
   ];
   const weapons = WDEF.map(w => {
-    const g = J(arms[1].grip); g.rotation.x = Math.PI;
+    const g = J(arms[1].grip); g.rotation.x = w.rx;
     const b = HAS(pp(w.n + '_h')) ? B(g, w.n + '_h', w.n + '_p', null, w.H, { rows: 40 }) : new T.Group();
     b.position.set(0, -w.gp * w.H, -w.z);
     g.visible = false; return Object.assign({ g, b }, w);
@@ -1969,42 +1972,109 @@ vec4 pj(sampler2D t, vec4 b, float u, float y) { return texture2D(t, vec2(b.x + 
   const fs = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(fc), blending: T.AdditiveBlending, depthWrite: false, transparent: true }));
   fs.visible = false; scene.add(fs);
 
-  const S = { w: 0, atk: null, sw: null, run: 0, walk: 0, t: 0, lean: 0, twist: 0, pyaw: null, turn: 0 };
+  const S = { w: 0, atk: null, sw: null, run: 0, walk: 0, t: 0, lean: 0, twist: 0, pyaw: null, turn: 0, combo: 0, fin: -9, hs: 0, vise: 0, ik: 0 };
   weapons[0].g.visible = true;
   const sm = x => x * x * (3 - 2 * x);
-  // poses cles (epaule x, epaule z, coude, poignet, buste y, buste x) : interpolees
-  function keys(K, t) {
-    if (t <= K[0][0]) return K[0][1];
-    for (let i = 0; i < K.length - 1; i++) if (t < K[i + 1][0]) { const a = K[i], b = K[i + 1], k = sm((t - a[0]) / (b[0] - a[0])); return a[1].map((v, j) => v + (b[1][j] - v) * k); }
-    return K[K.length - 1][1];
+  // poses cles [epaule x, epaule z, coude, poignet, buste y, buste x, jambe av] interpolees ; null = la pose de garde de l'arme
+  function keys(K, t, G) {
+    const at = i => K[i][1] || [G[0], G[1], G[2], G[3], 0, 0, 0];
+    if (t <= K[0][0]) return at(0);
+    for (let i = 0; i < K.length - 1; i++) if (t < K[i + 1][0]) { const a = at(i), b = at(i + 1), k = sm((t - K[i][0]) / (K[i + 1][0] - K[i][0])); return a.map((v, j) => v + (b[j] - v) * k); }
+    return at(K.length - 1);
   }
-  //            t      [ epX,   epZ,   coude, poignet, busteY, busteX, jambe av ]
+  // garde (bras droit, absolue) : couteau leve devant la hanche, lame en haut ; batte debout pres de l'epaule, a deux mains ;
+  // pistolet canon bas a deux mains, qui remonte en visee quand il tire
+  const GARDE = { couteau: [-0.2, 0.1, -1.05, -0.1], batte: [-0.25, 0.2, -1.95, -0.35], pistolet: [-0.45, 0.05, -0.55, 0.05] };
+  const VISEE = [-1.12, -0.5, -0.75, 0.25];
+  // coups : d = duree, c = contact (cale sur les delais de js/zombies.js), l = moment ou un nouveau coup peut partir (enchainement)
+  // chaque arme a plusieurs coups qui s'enchainent si on relance vite : elan (anticipation), coup, suivi, retour en garde
   const ATK = {
-    couteau: { d: 0.5, K: [[0, [0, 0, 0, 0, 0, 0, 0]], [0.13, [0.45, -0.25, -1.75, -0.4, -0.42, -0.04, 0.05]], [0.24, [-1.5, -0.12, -0.08, 0.15, 0.32, 0.16, 0.3]], [0.34, [-1.4, -0.1, -0.2, 0.1, 0.28, 0.14, 0.3]], [0.5, [0, 0, 0, 0, 0, 0, 0]]] },
-    batte: { d: 0.7, K: [[0, [0, 0, 0, 0, 0, 0, 0]], [0.2, [-1.2, -1.25, -1.4, -0.5, -0.75, -0.05, 0.05]], [0.34, [-1.45, -0.1, -0.15, 0.2, 0.75, 0.12, 0.32]], [0.46, [-0.9, 0.35, -0.5, 0.2, 0.9, 0.1, 0.3]], [0.7, [0, 0, 0, 0, 0, 0, 0]]] },
-    pistolet: { d: 0.55, K: [[0, [0, 0, 0, 0, 0, 0, 0]], [0.12, [-1.52, 0.05, -0.04, 0, 0.12, -0.02, 0.06]], [0.17, [-1.52, 0.05, -0.04, 0, 0.12, -0.02, 0.06]], [0.21, [-1.64, 0.05, -0.1, -0.3, 0.08, -0.08, 0.06]], [0.36, [-1.52, 0.05, -0.04, 0, 0.12, -0.02, 0.06]], [0.55, [0, 0, 0, 0, 0, 0, 0]]] },
+    couteau: { d: 0.5, c: 0.22, l: 0.34, V: [
+      [[0, null], [0.12, [0.4, 0.15, -1.95, 0.9, -0.45, -0.02, 0.05]], [0.22, [-1.45, -0.05, -0.12, 1.35, 0.35, 0.16, 0.32]], [0.31, [-1.38, -0.05, -0.2, 1.3, 0.32, 0.15, 0.3]], [0.5, null]], // estoc
+      [[0, null], [0.12, [-1.3, -0.85, -1.3, 0.7, 0.55, 0.05, 0.08]], [0.22, [-1.4, 0.55, -0.25, 1.0, -0.35, 0.12, 0.28]], [0.32, [-1.25, 0.85, -0.35, 0.9, -0.5, 0.1, 0.25]], [0.5, null]], // revers
+      [[0, null], [0.13, [-2.7, 0.25, -1.3, 1.5, -0.2, -0.12, 0.05]], [0.22, [-1.05, 0, -0.35, 1.45, 0.2, 0.3, 0.38]], [0.32, [-0.9, 0, -0.45, 1.4, 0.2, 0.32, 0.36]], [0.5, null]], // plante
+    ] },
+    batte: { d: 0.75, c: 0.33, l: 0.52, V: [
+      [[0, null], [0.2, [-0.75, 0.55, -1.7, -0.7, -0.85, -0.06, 0.02]], [0.33, [-1.45, -0.15, -0.2, 1.25, 0.55, 0.12, 0.34]], [0.5, [-1.35, -0.75, -0.55, 1.05, 1.0, 0.1, 0.3]], [0.75, null]], // grand swing
+      [[0, null], [0.2, [-1.35, -0.8, -0.9, 0.9, 0.95, 0, 0.04]], [0.33, [-1.45, 0.45, -0.25, 1.25, -0.4, 0.12, 0.32]], [0.5, [-1.2, 0.85, -0.5, 1.0, -0.75, 0.08, 0.28]], [0.75, null]], // revers
+      [[0, null], [0.22, [-2.9, 0.15, -1.5, -0.2, -0.25, -0.18, 0.02]], [0.33, [-1.1, 0, -0.3, 1.35, 0.1, 0.42, 0.4]], [0.5, [-0.95, 0, -0.4, 1.3, 0.1, 0.45, 0.4]], [0.75, null]], // frappe de haut
+    ] },
+    pistolet: { d: 0.5, c: 0.17, l: 0.3, V: [
+      [[0, null], [0.12, [...VISEE, 0.15, -0.02, 0.08]], [0.17, [...VISEE, 0.15, -0.02, 0.08]], [0.2, [-1.2, -0.48, -0.85, 0.08, 0.2, -0.07, 0.08]], [0.32, [...VISEE, 0.15, -0.02, 0.08]], [0.5, [...VISEE, 0.15, -0.02, 0.08]]],
+    ] },
   };
-  // pose de garde par arme (s'ajoute a la marche) : [epX, epZ, coude, poignet]
-  const GARDE = { couteau: [-0.12, -0.08, -0.55, 0.15], batte: [-0.35, -0.05, -0.95, 0.35], pistolet: [-0.1, -0.06, -0.35, 0.1] };
-
-  function attack() { if (!S.atk && !S.sw) { S.atk = { t: 0, n: weapons[S.w].n, fired: false }; } }
-  function setWeapon(i) { i = ((i % 3) + 3) % 3; if (i === S.w || S.sw) return; S.sw = { t: 0, to: i, done: false }; S.atk = null; }
+  // possession : on part avec le couteau ; la batte et le pistolet se trouvent en fouillant (js/armes.js)
+  const aMoi = i => !local || !ZR.armes || ZR.armes.possede(ZR.moi, WDEF[i].n);
+  const nArmes = () => WDEF.reduce((n, w, i) => n + (aMoi(i) ? 1 : 0), 0);
+  function attack() {
+    const a = S.atk, A = a && ATK[a.n];
+    if (S.sw || (a && a.t < A.l)) return;
+    const n = weapons[S.w].n, nV = ATK[n].V.length;
+    S.combo = a || (S.t - S.fin < 0.45 && S.dern === n) ? (S.combo + 1) % nV : 0;
+    S.dern = n; S.atk = { t: 0, n, v: S.combo, fired: false }; S.hs = 0;
+    if (n === 'pistolet') S.vise = 1.6;
+  }
+  const pret = () => !S.sw && (!S.atk || S.atk.t >= ATK[S.atk.n].l);
+  function impact(fort) { if (S.atk && S.atk.n !== 'pistolet' && S.atk.t < ATK[S.atk.n].c + 0.2) S.hs = fort ? 0.09 : 0.06; } // arret sur image du bras au contact
+  function setWeapon(i) { i = ((i % 3) + 3) % 3; if (!aMoi(i)) i = 0; if (i === S.w || S.sw) return; S.sw = { t: 0, to: i, done: false }; S.atk = null; }
+  function armeSuivante() { for (let k = 1; k <= 3; k++) if (aMoi((S.w + k) % 3)) return setWeapon((S.w + k) % 3); }
   if (local) window.addEventListener('keydown', e => {
     if (e.target && e.target.tagName === 'INPUT') return;
-    if (e.code === 'KeyX' || e.code === 'Tab') { e.preventDefault(); setWeapon(S.w + 1); }
+    if (e.code === 'KeyX' || e.code === 'Tab') { e.preventDefault(); armeSuivante(); }
     if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') setWeapon(+e.code.slice(5) - 1);
     if (e.code === 'KeyF') attack();
   });
-  // bouton tactile : changer d'arme (au clavier : X, Tab, 1 2 3) ; attaquer = bouton d'action (ou F) quand il n'y a rien a faire
+  // bouton tactile : changer d'arme (au clavier : X, Tab, 1 2 3), seulement quand on en a plusieurs ; attaquer = bouton d'action (ou F)
   document.body.classList.add('perso-blocs');
   const bW = local ? document.getElementById('btnArme') : null, NOMS = ['Couteau', 'Batte', 'Pistolet'];
-  if (bW) { bW.hidden = false; bW.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); setWeapon(S.w + 1); }); }
+  if (bW) { bW.hidden = nArmes() < 2; bW.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); armeSuivante(); }); }
+  // bras en IK a deux os : la paume (bout de l'avant-bras + 6,5 cm) va sur un point du monde ; pole = ou pointe le coude (repere du buste)
+  const _t = new T.Vector3(), _p = new T.Vector3(), _u = new T.Vector3(), _x = new T.Vector3(), _y = new T.Vector3(), _z = new T.Vector3(), _d = new T.Vector3(), _m = new T.Matrix4(), _q = new T.Quaternion();
+  function ik(Ar, pt, pole, k) {
+    if (!(k > 0.001)) return;
+    root.updateMatrixWorld(true);
+    _t.copy(pt); spine.worldToLocal(_t); _t.sub(Ar.sh.position);
+    const L1 = R.bras, L2 = R.avb + 0.065;
+    const d = clamp(_t.length(), 0.08, (L1 + L2) * 0.995); _d.copy(_t).normalize();
+    const al = Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
+    const bend = Math.PI - Math.acos(clamp((L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2), -1, 1));
+    _p.copy(pole).addScaledVector(_d, -pole.dot(_d)).normalize();
+    _u.copy(_d).multiplyScalar(Math.cos(al)).addScaledVector(_p, Math.sin(al)); // le bras
+    _z.copy(_d).addScaledVector(_u, -_d.dot(_u)).normalize(); // cote ou se plie l'avant-bras
+    _y.copy(_u).negate(); _x.crossVectors(_y, _z);
+    _m.makeBasis(_x, _y, _z); _q.setFromRotationMatrix(_m);
+    Ar.sh.quaternion.slerp(_q, Math.min(1, k));
+    Ar.el.rotation.set(lerp(Ar.el.rotation.x, -bend, Math.min(1, k)), 0, Ar.el.rotation.z * (1 - Math.min(1, k)));
+  }
+  const POLE_G = new T.Vector3(0.75, -0.6, -0.35), POLE_D = new T.Vector3(-0.75, -0.55, -0.4), _w = new T.Vector3();
+
+  // assassinat par derriere (temps de l'action 'tuer') : la main gauche baillonne, le couteau s'arme a la hanche,
+  // se plante dans le cou (t = 0,5 : arret sur image), on maintient pendant qu'il s'affaisse, puis on relache
+  const _h = new T.Vector3(), _f = new T.Vector3(), _r = new T.Vector3();
+  function assassinat(A) {
+    const t = A.t, Z = A.Z, Ar = arms[1];
+    const grab = sm(clamp((t - 0.12) / 0.2, 0, 1)) * (1 - sm(clamp((t - 1.35) / 0.4, 0, 1)));
+    const draw = sm(clamp((t - 0.18) / 0.22, 0, 1)), thrust = sm(clamp((t - 0.42) / 0.08, 0, 1)), rel = sm(clamp((t - 1.3) / 0.45, 0, 1));
+    const G = GARDE.couteau, ARME = [0.55, 0.25, -2.05, 1.25];
+    const v = G.map((x, j) => lerp(lerp(x, ARME[j], draw), x, rel));
+    Ar.sh.rotation.set(v[0], 0, -v[1]); Ar.el.rotation.set(v[2], 0, 0); Ar.wr.rotation.set(v[3], 0, 0);
+    spine.rotation.x += 0.25 * grab; spine.rotation.y += (-0.3 * draw + 0.45 * thrust) * (1 - rel);
+    hips.position.y -= 0.05 * grab;
+    legs[0].hip.rotation.x -= 0.3 * grab; legs[0].knee.rotation.x += 0.25 * grab; // jambe avancee, en appui
+    const zh = Z && Z.rig && Z.rig.head; if (!zh) return;
+    root.updateMatrixWorld(true); zh.getWorldPosition(_h);
+    _f.set(Math.sin(Z.yaw), 0, Math.cos(Z.yaw)); _r.set(-_f.z, 0, _f.x); // devant et droite du Cendreux
+    _w.copy(_h).addScaledVector(_f, 0.1); _w.y -= 0.02; // main gauche sur la bouche
+    ik(arms[0], _w, POLE_G, grab); arms[0].wr.rotation.set(-0.2 * grab, 0, 0);
+    const k = thrust * (1 - rel); // main droite : la lame entre dans le cou par l'arriere, cote droit
+    if (k > 0) { _w.copy(_h).addScaledVector(_r, 0.13).addScaledVector(_f, -0.16); _w.y -= 0.14; ik(Ar, _w, POLE_D, k); Ar.wr.rotation.set(lerp(v[3], 1.3 + (t < 0.95 ? Math.sin(t * 34) * 0.05 : 0), k), 0, 0); }
+  }
 
   function update(dt) {
     if (PA) PA.root.visible = false;
     root.visible = !ST.cache;
     if (teinte) for (const g of [...HAUTS, sac]) { const m = g.userData.mesh; if (m && !m.userData.teint) { m.userData.teint = true; reteindre(m.material, teinte); } } // partenaire : veste, manches et sac d'une autre couleur
-    if (bW) { const n = S.sw ? S.sw.to : S.w; if (bW.dataset.w !== String(n)) { bW.dataset.w = String(n); bW.textContent = NOMS[n]; } }
+    if (bW) { const n = S.sw ? S.sw.to : S.w; if (bW.dataset.w !== String(n)) { bW.dataset.w = String(n); bW.textContent = NOMS[n]; } const h = nArmes() < 2; if (bW.hidden !== h) bW.hidden = h; }
     root.position.copy(ST.pos); root.rotation.y = ST.yaw; root.scale.setScalar(R.taille); RIMU.value = R.rim;
     const A = ST.action, sp = ST.realSp, ck = ST.crouchK;
     // virage : petite inclinaison dans le tournant
@@ -2043,7 +2113,9 @@ vec4 pj(sampler2D t, vec4 b, float u, float y) { return texture2D(t, vec2(b.x + 
     spine.rotation.set(lean + breathe, twist - hips.rotation.y, -hips.rotation.z * 0.6);
     neck.rotation.set(-lean * 0.55 + Math.sin(S.t * 0.5) * 0.02 * (1 - W), -twist * 0.6, 0);
     // --- bras
-    const g = GARDE[weapons[S.w].n];
+    S.vise = Math.max(0, S.vise - dt);
+    const nW = weapons[S.w].n, vk = nW === 'pistolet' ? sm(clamp(S.vise / 0.35, 0, 1)) : 0;
+    const g = nW === 'pistolet' ? GARDE.pistolet.map((v, j) => lerp(v, VISEE[j], vk)) : GARDE[nW];
     arms.forEach((Ar, i) => {
       const f = ph + (i === 0 ? Math.PI : 0) + Math.PI; // bras oppose a la jambe
       const s = Math.sin(f);
@@ -2054,24 +2126,30 @@ vec4 pj(sampler2D t, vec4 b, float u, float y) { return texture2D(t, vec2(b.x + 
       let ez = 0.085 * Ar.sd * -1 + 0.04 * Rn * -Ar.sd + Math.sin(sw * 0.7) * 0.012 * ib;
       let co = -(0.34 + 0.16 * W + 1.05 * Rn) - Math.max(0, -s) * 0.35 * W + Math.sin(sw - 0.7) * 0.05 * ib;
       let wr = (0.22 + Math.sin(sw - 1.3) * 0.06) * (1 - Rn) + Math.max(0, s) * 0.15 * W;
-      if (i === 1) { ex += g[0] * (1 - Rn * 0.5); ez += g[1]; co += (g[2] + 0.16) * (1 - Rn * 0.4); wr = g[3]; }
+      if (i === 1) { const gw = 1 - Rn * 0.35 * (1 - vk); ex = ex * (0.35 - 0.3 * vk) + g[0] * gw; ez = ez * 0.5 + g[1]; co = lerp(co, g[2], gw); wr = g[3]; } // l'arme reste en garde, le bras suit un peu la marche
       ex -= ck * 0.3; co -= ck * 0.4;
       Ar.sh.rotation.set(ex, 0, -ez); Ar.el.rotation.set(co, 0, -0.1 * Ar.sd * (1 - Rn)); Ar.wr.rotation.set(wr, 0, 0);
     });
-    // --- action du jeu : tuer (estoc au couteau), fouiller
-    let atkT = null, atkN = null;
-    if (A && A.type === 'tuer') { atkN = 'couteau'; atkT = clamp((A.t - 0.28) * 0.9, 0, ATK.couteau.d); if (S.w !== 0) { weapons[S.w].g.visible = false; S.w = 0; weapons[0].g.visible = true; } }
-    else if (S.atk) { S.atk.t += dt; atkN = S.atk.n; atkT = S.atk.t; if (atkT >= ATK[atkN].d) { S.atk = null; atkT = null; } }
-    if (atkT !== null) {
-      const v = keys(ATK[atkN].K, atkT), Ar = arms[1];
-      Ar.sh.rotation.x = v[0]; Ar.sh.rotation.z = -v[1] + 0.06; Ar.el.rotation.x = v[2]; Ar.wr.rotation.x = v[3];
-      spine.rotation.y += v[4]; spine.rotation.x += v[5]; hips.rotation.y += v[4] * 0.3;
-      legs[0].hip.rotation.x -= v[6]; legs[0].knee.rotation.x += v[6] * 0.7; legs[1].hip.rotation.x += v[6] * 0.35;
-      hips.position.y -= v[6] * 0.06;
-      arms[0].sh.rotation.x += v[5] * 2 - v[4] * 0.4; arms[0].el.rotation.x -= Math.abs(v[4]) * 0.8;
-      if (atkN === 'pistolet' && S.atk && !S.atk.fired && atkT > 0.17) { S.atk.fired = true; S.flash = 0.07; }
+    if (vk > 0) { spine.rotation.y += 0.38 * vk; neck.rotation.y -= 0.32 * vk; }
+    // --- coups (enchaines : chaque relance rapide prend le coup suivant de l'arme)
+    let deuxM = nW === 'batte' ? 1 : nW === 'pistolet' ? 1 : 0; // main gauche sur l'arme
+    if (A && A.type === 'tuer') { deuxM = 0; S.atk = null; if (S.w !== 0) { weapons[S.w].g.visible = false; S.w = 0; weapons[0].g.visible = true; } assassinat(A); }
+    else if (S.atk) {
+      if (S.hs > 0) S.hs -= dt; else S.atk.t += dt; // arret sur image au contact
+      if (S.atk.t >= ATK[S.atk.n].d) { S.atk = null; S.fin = S.t; }
+    }
+    if (S.atk) {
+      const a = S.atk, D = ATK[a.n], v = keys(D.V[a.v % D.V.length], a.t, GARDE[a.n]), Ar = arms[1];
+      const tr = sm(clamp((a.t - D.c + 0.03) / 0.06, 0, 1)) * (1 - sm(clamp((a.t - D.c - 0.08) / 0.12, 0, 1))); // trainee de vitesse au contact
+      Ar.sh.rotation.set(v[0], 0, -v[1] + 0.06); Ar.el.rotation.set(v[2], 0, 0); Ar.wr.rotation.set(v[3] + tr * 0.12, 0, 0);
+      spine.rotation.y += v[4]; spine.rotation.x += v[5]; hips.rotation.y += v[4] * 0.35; neck.rotation.y -= v[4] * 0.45;
+      legs[0].hip.rotation.x -= v[6]; legs[0].knee.rotation.x += v[6] * 0.7; legs[1].hip.rotation.x += v[6] * 0.35; legs[1].knee.rotation.x += v[6] * 0.25;
+      hips.position.y -= v[6] * 0.07;
+      if (a.n === 'couteau') { arms[0].sh.rotation.x += v[5] * 2 - v[4] * 0.5 - 0.25; arms[0].sh.rotation.z += 0.25 * Math.abs(v[4]); arms[0].el.rotation.x -= 0.5 + Math.abs(v[4]) * 0.7; } // bras libre : equilibre et garde
+      if (a.n === 'pistolet' && !a.fired && a.t > D.c) { a.fired = true; S.flash = 0.07; }
     }
     if (A && A.type === 'fouiller') {
+      deuxM = 0;
       const k = clamp(A.t / 0.3, 0, 1) * (1 - clamp((A.t - 1.3) / 0.3, 0, 1));
       arms[1].sh.rotation.x -= 1.0 * k; arms[1].el.rotation.x -= 0.4 * k; arms[0].sh.rotation.x -= 0.8 * k;
       spine.rotation.x += 0.35 * k;
@@ -2084,6 +2162,16 @@ vec4 pj(sampler2D t, vec4 b, float u, float y) { return texture2D(t, vec2(b.x + 
       spine.rotation.y -= 0.22 * k; neck.rotation.y -= 0.35 * k;
       if (t > 0.25 && !S.sw.done) { S.sw.done = true; weapons[S.w].g.visible = false; S.w = S.sw.to; weapons[S.w].g.visible = true; }
       if (t >= 0.5) S.sw = null;
+      deuxM *= 1 - clamp(t / 0.12, 0, 1) * (1 - clamp((t - 0.38) / 0.12, 0, 1));
+    }
+    // --- main gauche sur la batte (sous la main droite) / sous la crosse du pistolet
+    S.ik = lerp(S.ik, deuxM, 1 - Math.exp(-dt * 16));
+    if (S.ik > 0.01 && !ST.aTerre) {
+      root.updateMatrixWorld(true);
+      const wq = weapons[S.w];
+      if (wq.n === 'batte') wq.g.localToWorld(_w.set(0, -0.12 * wq.H, 0.01));
+      else wq.g.localToWorld(_w.set(0.015, 0.025, 0.055));
+      ik(arms[0], _w, POLE_G, S.ik); arms[0].wr.rotation.set(0.25 * S.ik, 0, 0);
     }
     weapons.forEach((w, i) => { const pop = S.sw && S.sw.done && i === S.w ? 1 + Math.sin(clamp((S.sw.t - 0.25) / 0.25, 0, 1) * Math.PI) * 0.18 : 1; w.g.scale.setScalar(pop); });
     // --- eclair
@@ -2096,12 +2184,13 @@ vec4 pj(sampler2D t, vec4 b, float u, float y) { return texture2D(t, vec2(b.x + 
       flash.position.copy(tip).sub(root.position); flash.position.applyAxisAngle(new T.Vector3(0, 1, 0), -root.rotation.y); flash.intensity = 6;
     } else { fs.visible = false; flash.intensity = 0; }
     sh.scale.set(0.9 + 0.15 * Rn, 1, 0.62 + 0.25 * W);
+    if (ZR.lutte) ZR.lutte(ST, { arms, legs, spine, neck, hips, body, root, S }, dt); // saisie par un Cendreux : js/saisie.js
     // a terre : couche sur le dos
     S.sol = lerp(S.sol || 0, ST.aTerre ? 1 : 0, 1 - Math.exp(-dt * 7));
     body.rotation.x = -S.sol * 1.5; body.position.y = S.sol * 0.24;
   }
-  if (local) window.PERSO = { R, S, weapons, setWeapon, attack, root };
-  return { update, setWeapon, attack, S, root, weapons };
+  if (local) window.PERSO = { R, S, weapons, setWeapon, attack, root, impact, pret, armeSuivante };
+  return { update, setWeapon, attack, S, root, weapons, impact, pret, armeSuivante };
 }
 const PB = makePerso(ST, true);
 // <<< PERSO EN BLOCS
@@ -2485,7 +2574,7 @@ function actionContexte(sdt) {
   if (mode === 'tuer' && killT) startKill(killT);
   else if (shelf) startSearch(shelf);
   else if (extra) extra.faire();
-  else if (!ST.action && !ST.cache && window.PERSO && !PERSO.S.atk && !PERSO.S.sw) { // coup avec l'arme en main
+  else if (!ST.action && !ST.cache && window.PERSO && PERSO.pret()) { // coup avec l'arme en main
     PERSO.attack(); ST.nAtk++;
     const arme = PERSO.weapons[PERSO.S.w].n;
     ZR.emit('attaque', { arme });
@@ -2670,6 +2759,7 @@ ZR.M = {
   // personnages
   get partenaire() { return PART; }, creerPartenaire, retirerPartenaire, maPose, posePartenaire, joueurs, joueurPar, cibleDe,
   makeHuman, makePerso, perso: PB, get nom() { return null; },
+  pixOf, bboxOf, rowSpan, filledTex, med3, SPR_EMI, SHADOW_M,
   // zombies
   spawnZombie, retirerZombie, tuerZombie, iaZombie, bougerZombie, animerZombie, burst, decal, puff,
   // vie
