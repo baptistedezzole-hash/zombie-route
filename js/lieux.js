@@ -440,7 +440,7 @@ function retirerPanneau() {
 }
 function poserPanneau(L) {
   retirerPanneau();
-  const choix = L.params && L.params.choix; if (!choix) return;
+  const choix = L.params && L.params.choix; if (!choix || ZR.embranchement) return; // l'embranchement de la route remplace le panneau
   const [cx, cz] = L.def.panneau || [-5.15, 4.05]; // assez pres du depart pour passer SOUS le but, pas derriere
   const G = PANNEAU.g = new T.Group(); G.userData.permanent = true; S.add(G);
   const yaw = L.def.camYaw === undefined ? 0.42 : L.def.camYaw, rx = Math.cos(yaw), rz = -Math.sin(yaw);

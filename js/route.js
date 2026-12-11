@@ -142,7 +142,8 @@ function construire(M_, p, L) {
   // obstacles : un tous les 22 a 28 m, tantot a gauche tantot a droite ; jamais plus de quelques secondes de ligne droite
   const sac_ = ['epave', 'barils', 'carambolage', 'debris', 'epave', 'carambolage'];
   let z = h.entre(0, 6), cote = h() < 0.5 ? -1 : 1, i = Math.floor(h() * 6), camionMis = false, n = 0;
-  while (z > ARRIVEE + 20) {
+  const finObstacles = p.choix ? -148 : ARRIVEE + 20; // avec un embranchement (js/embranchement.js), rien ne bouche la fourche
+  while (z > finObstacles) {
     const ev = S.evs.find(e => Math.abs(e.z - z) < (e.t === 'horde' ? 12 : 13));
     if (!ev) {
       let type = sac_[i++ % sac_.length];
@@ -159,7 +160,7 @@ function construire(M_, p, L) {
   brasier(g, -4.7, Math.round(h.entre(-34, -22))); brasier(g, 4.1, Math.round(h.entre(-176, -160)));
   planche(g, ['LES SALINES', 'TOUT DROIT, AU NORD'], -5.3, DEPART - 13, 0.35);
   planche(g, [['ILS ENTENDENT TOUT', 'ROULEZ DOUCEMENT', 'NE VOUS ARRÊTEZ PAS', 'DERNIÈRE POMPE DERRIÈRE VOUS'][graine % 4]], -5.4, -73, 0.45, { fond: '#4c3a2a', encre: '#d9c7a4', w: 2.5 });
-  const nom = String(p.nom || 'Prochaine halte').toUpperCase();
+  const nom = String((p.choix && p.choix[1] ? p.choix[1].lieu || p.choix[1].nom : p.nom) || 'Prochaine halte').toUpperCase();
   planche(g, [nom, 'C’EST ICI'], -5.1, ARRIVEE - 2, 0.3, { w: 2.5 });
   M.pool(0xffc880, 6, 6, 0.16, -3.6, ARRIVEE - 1, 0, g);
 
@@ -201,6 +202,7 @@ function creer(liste) {
   return liste.map(o => M.spawnZombie(o));
 }
 function surgir(x, z, vers) { // un Cendreux sort du noir et vient voir
+  if (ZR.embranchement) x = ZR.embranchement.decal(x, z, vers);
   const type = R.h() < 0.08 * R.danger ? 'galopeur' : R.h() < 0.12 ? 'trainard' : 'errant';
   const l = creer([{ x, z, type, path: [[x, z], [clamp(x * 0.2, -2, 2), z + (Math.random() - 0.5) * 5]] }]);
   for (const Z of l) { Z.state = 'curieux'; Z.but = { x: vers.x, z: vers.z }; Z.curT = 25; }
@@ -414,6 +416,7 @@ ZR.surEffet('route:marche', d => {
 // ================================================================ ARRIVEE
 function arriver() {
   if (S.arrive) return; S.arrive = 1;
+  if (ZR.embranchement) ZR.embranchement.assurer();
   if (!VH.occupe() && V.type !== 'velo') VH.vehRun().type = 'pied'; // le vehicule est reste en chemin
   if (!VH.occupe() && V.type === 'velo') VH.vehRun().type = 'pied';
   ZR.son.moteur(null);

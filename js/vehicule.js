@@ -30,7 +30,8 @@ const V = {
   present: true,           // il y a un vehicule dans ce lieu
 };
 let enRoute = false, parti = false, dernierConducteur = 0;
-let entree = { x: 0, y: 0, t: -9 };   // commandes recues de l'invite conducteur
+let entree = { x: 0, y: 0, g: 0, f: 0, t: -9 };   // commandes recues de l'invite conducteur
+let tFreinArret = 0; // frein tenu a l'arret : au-dela de 0,35 s on passe en marche arriere
 let horloge = 0, tBruit = 0, tEnvoi = 0, tChoc = 0, cible = null; // cible : etat recu de l'hote
 
 const conducteurLocal = () => V.places[0] === ZR.moi;
@@ -342,7 +343,7 @@ function detruire() {
 
 ZR.surDemande('veh:monter', (d, j) => embarquer(j));
 ZR.surDemande('veh:descendre', (d, j) => { if (Math.abs(V.v) < 1.2) debarquer(j); });
-ZR.surDemande('veh:in', (d, j) => { if (V.places[0] === j) entree = { x: clamp(+d.x || 0, -1, 1), y: clamp(+d.y || 0, -1, 1), t: horloge }; else if (V.places[1] === j && d.a !== undefined) V.torche = d.a; });
+ZR.surDemande('veh:in', (d, j) => { if (V.places[0] === j) { const y = clamp(+d.y || 0, -1, 1); entree = { x: clamp(+d.x || 0, -1, 1), y, g: d.g !== undefined ? clamp(+d.g || 0, 0, 1) : Math.max(0, -y), f: d.f !== undefined ? clamp(+d.f || 0, 0, 1) : Math.max(0, y), d: !!d.d, t: horloge }; } else if (V.places[1] === j && d.a !== undefined) V.torche = d.a; });
 ZR.surDemande('veh:moteur', (d, j) => { if (V.places[0] !== j) return; if (d.on) demarrer(); else { couper(); ZR.effet('veh:son', { n: 'porte' }); } });
 ZR.surDemande('veh:tirer', (d, j) => {
   if (V.places[1] !== j || sac().balles <= 0) return;
@@ -372,32 +373,42 @@ ZR.surEffet('veh:secousse', d => { if (Math.hypot(ST.pos.x - V.x, ST.pos.z - V.z
 ZR.surEffet('veh:tir', d => { ZR.son.jouer('tir'); ECLAIR.position.set(d.x, 1.25, d.z); ECLAIR.visible = true; tEclair = 0.09; CAM.shake = Math.max(CAM.shake, 0.08); });
 
 // ================================================================ CONDUITE
-function conduire(dt, jx, jy, reel) { // reel : l'hote (degats, bruit) ; sinon prediction de l'invite
+function conduire(dt, e, reel) { // e : { x volant -1..1, g accelerateur 0..1, f frein 0..1, d volant tactile } ; reel : l'hote (degats, bruit) ; sinon prediction de l'invite
   const t = TYPES[V.type], moteur = V.moteur && utilisable();
-  let gaz = -jy; gaz = Math.abs(gaz) < 0.16 ? 0 : clamp((gaz - Math.sign(gaz) * 0.16) / 0.68, -1, 1);
-  const roueVoulue = Math.abs(jx) < 0.1 ? 0 : clamp((jx - Math.sign(jx) * 0.1) / 0.8, -1, 1);
-  V.s += (roueVoulue - V.s) * (1 - Math.exp(-dt * 3.4)); // le volant tourne progressivement
-  const accote = Math.abs(V.x) > 3.7 && enRoute ? 0.72 : 1;
+  const gaz = clamp(+e.g || 0, 0, 1), frein = clamp(+e.f || 0, 0, 1);
+  const jx = clamp(+e.x || 0, -1, 1), mort = e.d ? 0.03 : 0.1;
+  const roueVoulue = Math.abs(jx) < mort ? 0 : clamp((jx - Math.sign(jx) * mort) / (1 - mort - (e.d ? 0 : 0.1)), -1, 1);
+  V.s += (roueVoulue - V.s) * (1 - Math.exp(-dt * (e.d ? 10 : 3.4))); // le volant tactile repond vite, le joystick reste progressif
+  const EB = ZR.embranchement, surRoute = EB && EB.actif ? EB.surRoute(V.x, V.z) : Math.abs(V.x) <= 3.7;
+  const accote = enRoute && !surRoute ? 0.72 : 1;
   const abime = V.type !== 'velo' && vehRun().etat < 30 ? 0.75 : 1;
   const vmax = t.vmax * accote * abime, v0 = V.v;
   const vers = (but, taux) => { V.v = V.v < but ? Math.min(but, V.v + taux * dt) : Math.max(but, V.v - taux * dt); };
-  if (!moteur) vers(0, Math.abs(jy) > 0.5 && jy > 0 ? 5 : 1.6);
-  else if (gaz > 0) { if (V.v < -0.15) vers(0, 6); else { const but = vmax * gaz; if (V.v < but) vers(but, t.acc * (1.15 - 0.6 * clamp(V.v / t.vmax, 0, 1))); else vers(but, 1.4); } }
-  else if (gaz < 0) { if (V.v > 0.15) vers(0, 6.5 * -gaz); else vers(-2.6 * -gaz, 1.7); }
+  if (frein > 0.05 && Math.abs(V.v) < 0.2) tFreinArret += dt; else if (frein <= 0.05) tFreinArret = 0;
+  if (!moteur) vers(0, frein > 0.3 ? 5 : 1.6);
+  else if (frein > 0.05) { // le frein passe avant l'accelerateur ; tenu a l'arret, on recule
+    if (V.v > 0.15 || tFreinArret < 0.35) vers(0, 0.6 + 8.5 * frein);
+    else vers(-2.6 * frein, 1.7);
+  }
+  else if (gaz > 0.02) { if (V.v < -0.15) vers(0, 6); else { const but = vmax * gaz; if (V.v < but) vers(but, t.acc * (1.15 - 0.6 * clamp(V.v / t.vmax, 0, 1))); else vers(but, 1.4); } }
   else vers(0, Math.abs(V.v) < 0.8 ? 2.4 : 1.25);
   V.acc = dt > 0 ? lerp(V.acc, (V.v - v0) / dt, 1 - Math.exp(-dt * 5)) : 0;
-  // braquage d'une vraie voiture : on tourne autour de l'essieu arriere, jamais sur place
+  // braquage d'une vraie voiture : on tourne autour de l'essieu arriere, jamais sur place. Plus d'aide qui ramene dans l'axe.
   const braq = 0.6 - 0.3 * clamp(Math.abs(V.v) / t.vmax, 0, 1);
-  let w = -Math.tan(V.s * braq) * V.v / t.wb;
-  if (enRoute && Math.abs(V.s) < 0.06 && V.v > 1) { // le volant libre ramene doucement dans l'axe de la route
-    const e = Math.atan2(Math.sin(Math.PI - V.yaw), Math.cos(Math.PI - V.yaw));
-    if (Math.abs(e) < 0.3) w += e * 0.55;
-  }
+  const w = -Math.tan(V.s * braq) * V.v / t.wb;
   V.w = w;
-  const arr = t.wb / 2, f0 = fwd(V.yaw);
-  const rx = V.x - f0.x * arr + f0.x * V.v * dt, rz = V.z - f0.z * arr + f0.z * V.v * dt;
+  // derapage leger : la caisse tourne, la trajectoire suit avec un temps de retard (moins d'adherence sur l'accotement, en freinant fort en braquant, en virage serre)
+  if (!Number.isFinite(V.dir) || Math.abs(V.v) < 0.4 || V.type === 'velo') V.dir = V.yaw;
+  let adh = 7.5 * (surRoute || !enRoute ? 1 : 0.6);
+  const lat = Math.abs(w * V.v); if (lat > 3.6) adh *= clamp(3.6 / lat, 0.42, 1);
+  if (frein > 0.6 && Math.abs(V.s) > 0.35 && V.v > 2.5) adh *= 0.55;
+  const arr = t.wb / 2, f0 = fwd(V.yaw), fd = fwd(V.dir);
+  const rx = V.x - f0.x * arr + fd.x * V.v * dt, rz = V.z - f0.z * arr + fd.z * V.v * dt;
   V.yaw += w * dt;
   const f1 = fwd(V.yaw); V.x = rx + f1.x * arr; V.z = rz + f1.z * arr;
+  V.dir = M.angLerp(V.dir, V.yaw, 1 - Math.exp(-dt * adh));
+  const glisse = Math.abs(Math.sin(V.yaw - V.dir)); V.glisse = glisse;
+  if (glisse > 0.02) V.v *= Math.exp(-dt * glisse * 2.2); // un derapage coute de la vitesse
   collisions(dt, reel);
 }
 function collisions(dt, reel) {
@@ -480,8 +491,14 @@ function commandes() {
   if (K.KeyW || K.ArrowUp || K.KeyZ) jy = -1; if (K.KeyS || K.ArrowDown) jy = 1;
   if (K.KeyA || K.ArrowLeft || K.KeyQ) jx = -1; if (K.KeyD || K.ArrowRight) jx = 1;
   if (ZR.gele || ST.aTerre) jx = jy = 0;
-  return { x: jx, y: jy };
+  // pedales : le joystick (ou le clavier) donne accelerateur / frein ; le volant et les pedales tactiles (js/conduite.js) passent devant
+  const mort = v => (v < 0.16 ? 0 : clamp((v - 0.16) / 0.68, 0, 1));
+  let x = jx, g = mort(-jy), f = mort(jy), d = false;
+  const C = ZR.conduite;
+  if (C && C.actif && !ZR.gele && !ST.aTerre) { x = C.volant; g = Math.max(g, C.gaz); f = Math.max(f, C.frein); d = true; }
+  return { x: jx, y: jy, vx: x, g, f, d };
 }
+const pourConduire = c => ({ x: c.vx !== undefined ? c.vx : c.x, g: c.g || 0, f: c.f || 0, d: !!c.d });
 
 // ================================================================ BOUCLE
 let aBord = false, tPartir = 0;
@@ -517,17 +534,17 @@ ZR.on('maj', (dt, t) => {
   }
   if (!ZR.hote && place >= 0) {
     tEnvoi -= dt;
-    if (tEnvoi <= 0) { tEnvoi = 1 / 15; if (place === 0) ZR.demande('veh:in', { x: Math.round(cmd.x * 100) / 100, y: Math.round(cmd.y * 100) / 100 }); else ZR.demande('veh:in', { a: Math.round(V.torche * 100) / 100 }); }
+    if (tEnvoi <= 0) { tEnvoi = 1 / 15; if (place === 0) { const c = pourConduire(cmd), r = v => Math.round(v * 100) / 100; ZR.demande('veh:in', { x: r(c.x), y: r(c.f - c.g), g: r(c.g), f: r(c.f), d: c.d ? 1 : 0 }); } else ZR.demande('veh:in', { a: Math.round(V.torche * 100) / 100 }); }
   }
   // ---- physique
   const cond = V.places[0];
   if (ZR.hote) {
-    let e = { x: 0, y: 0 };
-    if (cond === ZR.moi) e = cmd; else if (cond >= 0 && horloge - entree.t < 0.6) e = entree;
-    const s = cond >= 0 ? M.joueurPar(cond) : null; if (s && s.aTerre) e = { x: 0, y: 0 };
+    let e = { x: 0, g: 0, f: 0 };
+    if (cond === ZR.moi) e = pourConduire(cmd); else if (cond >= 0 && horloge - entree.t < 0.6) e = entree;
+    const s = cond >= 0 ? M.joueurPar(cond) : null; if (s && s.aTerre) e = { x: 0, g: 0, f: 0 };
     if (enRoute && V.present && (occupe() || Math.abs(V.v) > 0.02)) {
       const ax = V.x, az = V.z;
-      const n = Math.max(1, Math.ceil(dt / 0.02)); for (let i = 0; i < n; i++) conduire(dt / n, e.x, e.y, true);
+      const n = Math.max(1, Math.ceil(dt / 0.02)); for (let i = 0; i < n; i++) conduire(dt / n, e, true);
       ecraser(dt);
       consommer(dt, Math.hypot(V.x - ax, V.z - az));
       decoincer(dt, e, Math.hypot(V.x - ax, V.z - az));
@@ -543,7 +560,7 @@ ZR.on('maj', (dt, t) => {
     if (!enRoute) departDuLieu(dt);
   } else if (enRoute && cible) {
     if (cond === ZR.moi) { // prediction : l'invite conduit tout de suite, puis se recale sans a-coup
-      const n = Math.max(1, Math.ceil(dt / 0.02)); for (let i = 0; i < n; i++) conduire(dt / n, cmd.x, cmd.y, false);
+      const n = Math.max(1, Math.ceil(dt / 0.02)); { const e = pourConduire(cmd); for (let i = 0; i < n; i++) conduire(dt / n, e, false); }
     } else { const f = fwd(cible.yaw); cible.x += f.x * cible.v * dt; cible.z += f.z * cible.v * dt; }
     const k = 1 - Math.exp(-dt * (cond === ZR.moi ? 2.2 : 9));
     const age = Math.min(0.25, horloge - cible.t), f = fwd(cible.yaw);
@@ -578,9 +595,16 @@ function consommer(dt, d) {
 // coince contre une carcasse (on accelere, rien ne bouge) : au bout de 2 s la voiture se degage vers le passage le plus proche
 let tCoince = 0, degage = null;
 function decoincer(dt, e, parcouru) {
-  const veut = V.moteur && utilisable() && -e.y > 0.4 && !(ZR.route && ZR.route.arretUtile && ZR.route.arretUtile());
+  const veut = V.moteur && utilisable() && (e.g || 0) > 0.4 && !((e.f || 0) > 0.05) && !(ZR.route && ZR.route.arretUtile && ZR.route.arretUtile());
   if (degage !== null) {
     const pas = 2.2 * dt;
+    if (degage.yaw !== undefined) { // vers un point quelconque (branche de l'embranchement)
+      const dx = degage.x - V.x, dz = degage.z - V.z, L = Math.hypot(dx, dz);
+      if (L > 1e-3) { V.x += dx / L * Math.min(pas, L); V.z += dz / L * Math.min(pas, L); }
+      V.yaw = M.angLerp(V.yaw, degage.yaw, Math.min(1, dt * 3)); V.dir = V.yaw;
+      degage.t -= dt; if (degage.t <= 0 || L < 0.2) degage = null;
+      return;
+    }
     V.x += clamp(degage.x - V.x, -pas, pas); V.z = Math.max(degage.z, V.z - pas); V.yaw = M.angLerp(V.yaw, Math.PI, Math.min(1, dt * 3));
     degage.t -= dt; if (degage.t <= 0 || (Math.abs(degage.x - V.x) < 0.15 && V.z <= degage.z + 0.2)) degage = null;
     return;
@@ -589,13 +613,16 @@ function decoincer(dt, e, parcouru) {
   if (tCoince < 2) return;
   tCoince = 0;
   const pris = (x, z) => M.COL.some(b => b !== M.CAR_COL && b.x1 - b.x0 < 12 && x + 1.15 > b.x0 && x - 1.15 < b.x1 && z - 6 < b.z1 && z > b.z0);
+  const EB = ZR.embranchement;
+  if (EB && EB.actif && EB.cote(V.x, V.z) === 0) { const p = EB.devant(V.x, V.z, 4); if (p) { degage = { x: p.x, z: p.z, yaw: p.yaw, t: 3.5 }; ZR.effet('veh:secousse', { a: 0.12 }); return; } }
   for (let d = 0.4; d < 9; d += 0.4) for (const x of [V.x - d, V.x + d]) if (x > -3.9 && x < 3.5 && !pris(x, V.z)) { degage = { x, z: V.z - 4, t: 3.5 }; ZR.effet('veh:secousse', { a: 0.12 }); return; }
 }
 function departDuLieu(dt) { // tous les joueurs debout sont a bord et une destination est choisie : on part
   if (parti) { tPartir -= dt; if (tPartir < -6) parti = false; return; }
   const debout = M.joueurs().filter(p => !p.st.aTerre);
   if (!occupe() || !debout.length || !debout.every(p => placeDe(p.j) >= 0)) { tPartir = 0; return; }
-  if (ZR.run && !ZR.run.destination) { if (tPartir === 0) { tPartir = 1; ZR.effet('veh:but', { t: 'Choisis ta route au panneau' }); } return; }
+  const choixSurRoute = !!(ZR.embranchement && M.lieu && M.lieu.params && M.lieu.params.choix);
+  if (ZR.run && !ZR.run.destination && !choixSurRoute) { if (tPartir === 0) { tPartir = 1; ZR.effet('veh:but', { t: 'Choisis ta route au panneau' }); } return; }
   tPartir += dt; if (tPartir < 0.5) return;
   partir();
 }
@@ -625,7 +652,7 @@ function animer(dt, t) {
     const k = 1 - Math.exp(-dt * 6), vib = moteur ? 1 : 0;
     caisse.rotation.z = lerp(caisse.rotation.z, clamp(V.w * V.v * 0.011, -0.05, 0.05), k) + Math.sin(t * 9.3) * 0.0035 * clamp(roule / 4, 0, 1);
     caisse.rotation.x = lerp(caisse.rotation.x, clamp(-V.acc * 0.006, -0.03, 0.03), k);
-    const cahot = clamp(roule / 7, 0, 1) * (Math.abs(V.x) > 3.7 && enRoute ? 0.045 : 0.014);
+    const cahot = clamp(roule / 7, 0, 1) * (enRoute && !(ZR.embranchement && ZR.embranchement.actif ? ZR.embranchement.surRoute(V.x, V.z) : Math.abs(V.x) <= 3.7) ? 0.045 : 0.014);
     caisse.position.y = Math.sin(t * 38) * 0.004 * vib + Math.abs(Math.sin(t * 11.7) * Math.sin(t * 4.3)) * cahot;
     if (VAN) { VAN.rotation.copy(caisse.rotation); VAN.position.y = caisse.position.y; }
   }
@@ -681,7 +708,7 @@ M.ajouterAction(() => {
   }
   if (ST.cache) return null;
   if (!V.present) { // a pied dans un lieu : on repart en marchant depuis le bord de la route
-    if (!enRoute && ZR.run && ZR.run.veh && ZR.run.veh.type === 'pied' && ZR.run.destination && Math.hypot(ST.pos.x - V.x, ST.pos.z - V.z) < 2.6)
+    if (!enRoute && ZR.run && ZR.run.veh && ZR.run.veh.type === 'pied' && (ZR.run.destination || (ZR.embranchement && M.lieu.params && M.lieu.params.choix)) && Math.hypot(ST.pos.x - V.x, ST.pos.z - V.z) < 2.6)
       return { prio: 6, texte: 'Partir à pied', duree: 1, faire: () => ZR.demande('veh:aPied', {}) };
     return null;
   }

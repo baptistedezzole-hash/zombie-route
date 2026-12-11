@@ -1,9 +1,9 @@
 // Zombie route : service worker. RESEAU D'ABORD (une republication arrive tout de suite), le cache sert si le reseau manque.
 // outils/publier.py remplace VERSION a chaque publication : l'ancien cache est alors jete.
 'use strict';
-const VERSION = '20261211-115004-8261693c';
+const VERSION = '20261211-120214-9ce50bb6';
 const CACHE = 'zr-v2-' + VERSION;
-const FICHIERS = ["./", "index.html", "manifest.json", "vendor/LICENSE-three.txt", "vendor/three.global.js", "js/noyau.js", "jeu.js", "js/sons.js", "js/hud.js", "js/zombies.js", "js/nuit.js", "js/vehicule.js", "js/route.js", "js/lieux.js", "js/partie.js", "js/armes.js", "js/relais.js", "js/reseau.js", "js/appli.js", "icones/icone-192.png", "icones/apple-touch-icon.png", "style.css", "css/hud.css", "css/partie.css", "css/vehicule.css", "css/nuit.css", "commun/paysage.js", "js/installer.js", "icones/icone-512.png", "icones/icone-masque-512.png"];
+const FICHIERS = ["./", "index.html", "manifest.json", "vendor/LICENSE-three.txt", "vendor/three.global.js", "assets/zombies_pack.js", "js/noyau.js", "jeu.js", "js/sons.js", "js/hud.js", "js/zombies.js", "js/saisie.js", "js/zombies_blocs.js", "js/nuit.js", "js/vehicule.js", "js/conduite.js", "js/route.js", "js/embranchement.js", "js/lieux.js", "js/partie.js", "js/armes.js", "js/sac.js", "js/relais.js", "js/reseau.js", "js/appli.js", "icones/icone-192.png", "icones/apple-touch-icon.png", "style.css", "css/hud.css", "css/partie.css", "css/vehicule.css", "css/nuit.css", "css/sac.css", "css/conduite.css", "commun/paysage.js", "js/installer.js", "icones/icone-512.png", "icones/icone-masque-512.png", "css/../assets/sac/planches.png", "css/../assets/sac/balles.png", "css/../assets/sac/pieces.png", "css/../assets/sac/jerrican.png"];
 
 self.addEventListener('install', e => {
   self.skipWaiting();

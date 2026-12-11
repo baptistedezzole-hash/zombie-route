@@ -163,12 +163,19 @@ function commencer() {
 
 function partir() { // tous montes + destination choisie (appele par le vehicule)
   if (!ZR.hote || transition) return false;
-  const r = ZR.run; if (!r || !r.actif || !r.destination) return false;
+  const r = ZR.run; if (!r || !r.actif) return false;
   const L = K.lieu; if (!L || L.nom === 'route') return false;
+  // l'embranchement (js/embranchement.js) : on part sans avoir choisi, la route se separe en chemin
+  const fourche = !r.destination && ZR.embranchement && L.params && L.params.choix && L.params.choix.length > 1 ? L.params.choix : null;
+  if (!r.destination && !fourche) return false;
   if (L.def.ferme && L.def.ferme()) { refus('La herse est baissée'); return false; }
   const d = r.destination;
   noir(() => {
-    if (ZR.lieux.route) K.chargerLieu('route', { graine: graine(), km: d.km, danger: d.danger, vers: d.type, nom: LIEUX[d.type].nom });
+    if (ZR.lieux.route && fourche) {
+      const choix = fourche.map(c => Object.assign({}, c, { lieu: LIEUX[c.type].nom }));
+      K.chargerLieu('route', { graine: graine(), km: Math.max(...choix.map(c => c.km)), danger: Math.ceil(choix.reduce((a, c) => a + c.danger, 0) / choix.length), vers: null, nom: 'l’embranchement', choix });
+    }
+    else if (ZR.lieux.route) K.chargerLieu('route', { graine: graine(), km: d.km, danger: d.danger, vers: d.type, nom: LIEUX[d.type].nom });
     else arriver(true);
   });
   return true;
@@ -401,19 +408,20 @@ function objectif() {
   if (P && P.st.aTerre && !(ZR.zombies && ZR.zombies.terre && ZR.zombies.terre.mort[1 - ZR.moi])) return { t: 'Relève ton partenaire', p: [P.st.pos.x, P.st.pos.z] };
   if (L.def.but) { const b = L.def.but(); if (b) return b; }
   const choix = L.params.choix; if (!choix) return null;
+  const fourche = !!ZR.embranchement; // le choix se fait sur la route, au volant
   // assis dans la voiture sans pouvoir partir : on le dit, sinon on reste la a attendre
-  if (ST.cache && !r.destination) return { t: 'Descends : choisis ta route', p: null };
+  if (ST.cache && !r.destination && !fourche) return { t: 'Descends : choisis ta route', p: null };
   const voiture = [K.car.position.x, K.car.position.z];
   const spot = typeof L.def.voiture === 'function' ? L.def.voiture(L.params) : L.def.voiture;
   const pied = r.veh.type === 'pied';
   if (!pied && r.veh.type !== 'velo') {
-    const besoin = r.destination ? litres(r.destination.km) : Math.min(...choix.map(c => litres(c.km)));
+    const besoin = r.destination ? litres(r.destination.km) : fourche ? Math.max(...choix.map(c => litres(c.km))) : Math.min(...choix.map(c => litres(c.km)));
     if (r.essence < besoin) {
       const p = plusProche(sourcesEssence());
       if (p) return { t: (p.porte ? 'Ouvre la grange : essence (' : 'Trouve de l\'essence (') + Math.floor(r.essence) + '/' + besoin + ' L)', p };
     }
   }
-  if (!r.destination) return { t: 'Choisis ta route au panneau', p: ZR.panneau.g ? [ZR.panneau.x, ZR.panneau.z + 0.6] : null };
+  if (!r.destination && !fourche) return { t: 'Choisis ta route au panneau', p: ZR.panneau.g ? [ZR.panneau.x, ZR.panneau.z + 0.6] : null };
   if (ST.cache) return { t: ZR.solo ? 'En route' : 'Attends ton partenaire', p: null };
   if (pied) return { t: 'Pars à pied par la route', p: spot ? [spot[0], spot[1]] : voiture };
   return { t: r.veh.type === 'velo' ? 'Prends le vélo' : 'Monte dans le ' + (r.veh.type === 'van' ? 'van' : 'break'), p: K.car.visible ? voiture : spot ? [spot[0], spot[1]] : null };

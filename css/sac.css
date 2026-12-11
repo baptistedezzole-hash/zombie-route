@@ -1,0 +1,52 @@
+/* Sac facon Tetris (js/sac.js) : meuble a gauche, sac partage a droite. Meme habillage que le HUD. */
+#zrsac { position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: rgba(6, 8, 12, .62); color: #f0e6d2; font: 600 14px system-ui, -apple-system, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none;
+  --cs: 44px; padding: calc(40px + env(safe-area-inset-top)) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); box-sizing: border-box; }
+#zrsac[hidden], #zrsac [hidden] { display: none !important; }
+#zrsac .zs-boite { display: flex; align-items: flex-start; gap: calc(var(--cs) * .6); padding: 10px 14px 14px; border-radius: 16px;
+  background: rgba(12, 16, 22, .78); border: 1px solid rgba(220, 230, 240, .22); box-shadow: 0 10px 40px rgba(0, 0, 0, .45);
+  animation: zs-in .18s ease-out; }
+@keyframes zs-in { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+#zrsac .zs-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 34px; margin-bottom: 4px; }
+#zrsac .zs-nom { letter-spacing: .04em; text-transform: uppercase; font-size: 12px; color: rgba(240, 230, 210, .82); }
+#zrsac .zs-nom em { font-style: normal; text-transform: none; letter-spacing: 0; color: #e9b266; font-size: 11px; margin-left: 4px; }
+#zrsac .zs-act { display: flex; gap: 6px; }
+#zrsac button { font: inherit; color: inherit; border: 1px solid rgba(220, 230, 240, .25); background: rgba(255, 255, 255, .07); border-radius: 15px;
+  height: 30px; min-width: 30px; padding: 0 10px; display: flex; align-items: center; justify-content: center; touch-action: none; }
+#zrsac button:active { background: rgba(233, 178, 102, .28); }
+#zrsac button:disabled { opacity: .35; }
+#zrsac button svg { width: 18px; height: 18px; fill: currentColor; display: block; }
+#zrsac button svg .o { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#zrsac .zs-tout { color: #1a1208; background: #e9b266; border-color: #e9b266; font-size: 12px; }
+#zrsac .zs-tout:active { background: #f3c98a; }
+#zrsac .zs-ferme { padding: 0; width: 30px; font-size: 14px; }
+#zrsac .zs-grille { position: relative; border-radius: 6px; background: rgba(0, 0, 0, .28); }
+#zrsac .zs-col-m.vide .zs-grille::after { content: 'Vide'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(240, 230, 210, .45); font-size: 13px; }
+#zrsac .zs-case, #zrsac .zs-teinte, #zrsac .zs-apercu { position: absolute; width: var(--cs); height: var(--cs); box-sizing: border-box; }
+#zrsac .zs-case { border: 1px solid rgba(220, 230, 240, .10); }
+#zrsac .zs-teinte { background: rgba(233, 178, 102, .13); border: 1px solid rgba(233, 178, 102, .30); border-radius: 4px; }
+#zrsac .zs-teinte.t-essence { background: rgba(200, 70, 50, .16); border-color: rgba(220, 90, 70, .38); }
+#zrsac .zs-teinte.t-vivres, #zrsac .zs-teinte.t-bandages { background: rgba(150, 190, 140, .13); border-color: rgba(160, 200, 150, .32); }
+#zrsac .zs-teinte.parti, #zrsac .zs-o.parti { opacity: .25; }
+#zrsac .zs-o { position: absolute; touch-action: none; }
+#zrsac .zs-o img, #zrsac .zs-fantome img { position: absolute; left: 50%; top: 50%; object-fit: contain; pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .55)); }
+#zrsac .zs-o.sel img { filter: drop-shadow(0 0 4px #e9b266) drop-shadow(0 2px 3px rgba(0, 0, 0, .55)); }
+#zrsac .zs-o b { position: absolute; right: 3px; bottom: 2px; font-size: 11px; line-height: 15px; padding: 0 4px; border-radius: 7px; background: rgba(10, 12, 16, .82); color: #f0e6d2; pointer-events: none; }
+#zrsac .zs-apercu { pointer-events: none; border-radius: 4px; }
+#zrsac .zs-apercu.ok { background: rgba(130, 200, 120, .28); border: 1px solid rgba(150, 220, 140, .7); }
+#zrsac .zs-apercu.non { background: rgba(210, 70, 60, .26); border: 1px solid rgba(230, 90, 80, .7); }
+#zrsac .zs-fantome { position: fixed; pointer-events: none; z-index: 2; transform: scale(1.06); opacity: .92; }
+#zrsac .zs-attente { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(240, 230, 210, .5); font-size: 22px; }
+#zrsac .zs-aide { margin-top: 8px; font-size: 12px; font-weight: 500; color: rgba(240, 230, 210, .62); text-shadow: 0 1px 3px #000; }
+#zrsac .zs-mot { position: absolute; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%); padding: 5px 14px; border-radius: 14px;
+  background: rgba(12, 16, 22, .85); border: 1px solid rgba(233, 178, 102, .5); color: #e9b266; opacity: 0; transition: opacity .25s; pointer-events: none; }
+#zrsac .zs-mot.on { opacity: 1; }
+/* bouton du sac (en jeu) : sous l'essence, a droite */
+#zrsac-btn { position: fixed; z-index: 4; right: calc(14px + env(safe-area-inset-right)); top: calc(92px + env(safe-area-inset-top)); width: 40px; height: 40px; border-radius: 20px;
+  border: 1px solid rgba(220, 230, 240, .22); background: rgba(12, 16, 22, .5); color: #f0e6d2; display: flex; align-items: center; justify-content: center; padding: 0; touch-action: none; }
+#zrsac-btn svg { width: 21px; height: 21px; fill: currentColor; }
+#zrsac-btn[hidden] { display: none; }
+#zrsac-btn:active { background: rgba(233, 178, 102, .3); }
+body.zr-sac-ouvert #zrsac-btn { display: none; }
+/* les icones du sac : citees ici pour etre prechargees (et copiees par outils/publier.py, qui suit les url() des feuilles) */
+#zrsac::after { content: url(../assets/sac/planches.png) url(../assets/sac/balles.png) url(../assets/sac/pieces.png) url(../assets/sac/jerrican.png); position: absolute; width: 0; height: 0; overflow: hidden; opacity: 0; pointer-events: none; }
