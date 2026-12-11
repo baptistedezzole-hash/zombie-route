@@ -44,6 +44,7 @@ function toucher(e) {
 }
 window.addEventListener('pointerup', toucher, true);
 window.addEventListener('click', e => { if (e.pointerType === 'touch') toucher(e); }, true);
+window.addEventListener('touchend', toucher, true); // certains onglets (ouverts par une autre appli) ne donnent le droit qu'ici
 // paysage.js se recale sur « resize » : on le redit quand le plein ecran change (certains telephones l'oublient)
 function recaler() { [60, 350, 900].forEach(t => setTimeout(() => window.dispatchEvent(new Event('resize')), t)); }
 document.addEventListener('fullscreenchange', () => { dernier = -1e9; if (enPlein()) refuse = false; recaler(); });
@@ -81,7 +82,8 @@ function remplir(z, ICO) {
   if (!zone) return;
   zone.innerHTML = '';
   const ajouter = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); const n = t.content.firstChild; zone.appendChild(n); return n; };
-  if (IOS && !INSTALLEE && (inviteIosOuverte || !lire('zr_invite_ios'))) { // une seule fois
+  const vuInstaller = (() => { try { return !!(window.__zrInstaller && window.__zrInstaller.vu) || sessionStorage.getItem('zr-ici') === '1'; } catch (e) { return false; } })(); // l'ecran d'installation (js/installer.js) l'a deja dit
+  if (IOS && !INSTALLEE && !vuInstaller && (inviteIosOuverte || !lire('zr_invite_ios'))) { // une seule fois
     inviteIosOuverte = true; ecrire('zr_invite_ios');
     const n = ajouter(`<div class="zr-invite">${icones.partage}<span>Ajoute à l’écran d’accueil<br>pour jouer en plein écran</span><button aria-label="Fermer">×</button></div>`);
     n.querySelector('button').addEventListener('click', () => { inviteIosOuverte = false; n.remove(); });

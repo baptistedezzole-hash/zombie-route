@@ -1230,7 +1230,7 @@ const INPUT = { jx: 0, jy: 0, act: false, keys: {} };
   let joyId = null, jo = { x: 0, y: 0 }, camId = null, camLast = 0, firstTouch = true;
   const home = () => { joy.style.left = ''; joy.style.top = ''; };
   window.addEventListener('pointerdown', e => {
-    if (firstTouch && e.pointerType === 'touch') {
+    if (firstTouch && e.pointerType === 'touch' && !(e.target.closest && e.target.closest('[data-sans-plein]'))) {
       firstTouch = false;
       const d = document.documentElement;
       if (d.requestFullscreen) d.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => { });
